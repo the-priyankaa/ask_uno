@@ -1,0 +1,1 @@
+{"name":"ask-uno","private":true,"engines":{"node":">=20.6"},"scripts":{"start":"node --env-file=.env server.js"},"dependencies":{"nodemailer":"^10.6.8"}}
