@@ -44,14 +44,19 @@ async function ai(s, message) {
   const last = s.history.at(-2)?.content || '';
   const known = FIELDS.map(([k]) => `${k}: ${s.lead[k] || 'unknown'}`).join('; ');
   const content = `<knowledge_base>\n${kb.retrieve(`${message} ${message.length < 25 ? last : ''}`) || 'Nothing relevant found.'}\n</knowledge_base>\n<collected>name: ${s.lead.name}; ${known}</collected>\n<customer_message>${message.replace(/</g, '&lt;')}</customer_message>`;
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', signal: AbortSignal.timeout(30000),
-    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: process.env.MODEL || 'claude-haiku-5-5', max_tokens: 300, system: PROMPT,
-      messages: [...s.history.slice(-6), { role: 'user', content }] })
+    headers: {
+      'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      'content-type': 'application/json',
+      'X-Title': 'Ask UNO'
+    },
+    body: JSON.stringify({ model: process.env.MODEL || 'anthropic/claude-haiku-5.5', max_tokens: 300,
+      messages: [{ role: 'system', content: PROMPT }, ...s.history.slice(-6), { role: 'user', content }] })
   });
   if (!r.ok) throw new Error(`Model API ${r.status}`);
-  const reply = (await r.json()).content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  const answer = (await r.json()).choices?.[0]?.message?.content;
+  const reply = (Array.isArray(answer) ? answer.map(b => b.text || '').join('') : answer || '').trim();
   if (!reply) throw new Error('Empty reply');
   return reply;
 }
